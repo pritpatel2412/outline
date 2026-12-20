@@ -41,12 +41,26 @@ export default function PageTheme() {
       }
     };
 
+    const handleBeforePrint = () => {
+      applyTheme(light.background, false);
+    };
+
+    const handleAfterPrint = () => {
+      applyTheme(background, isDark);
+    };
+
     // Printing always uses the light theme. window.print blocks the main thread
-    // so React cannot re-render in time to update the background – handle the
-    // print media query synchronously and apply the light theme imperatively.
+    // and some browsers do not fire matchMedia("print") changes before layout,
+    // so handle both events and apply the light theme imperatively.
     const mediaQuery = window.matchMedia("print");
     mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
+    window.addEventListener("beforeprint", handleBeforePrint);
+    window.addEventListener("afterprint", handleAfterPrint);
+    return () => {
+      mediaQuery.removeEventListener("change", handleChange);
+      window.removeEventListener("beforeprint", handleBeforePrint);
+      window.removeEventListener("afterprint", handleAfterPrint);
+    };
   }, [background, isDark]);
 
   return null;

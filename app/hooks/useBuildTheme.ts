@@ -1,5 +1,6 @@
 import { pickBy } from "es-toolkit";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { breakpoints } from "@shared/styles";
 import {
   buildDarkTheme,
@@ -28,8 +29,33 @@ export default function useBuildTheme(
   const { ui } = useStores();
   const params = useQuery();
   const isMobile = useMediaQuery(`(max-width: ${breakpoints.tablet}px)`);
-  const isPrinting = useMediaQuery("print");
+  const isPrintMedia = useMediaQuery("print");
+  const [isBeforePrint, setIsBeforePrint] = useState(false);
+  const isPrinting = isPrintMedia || isBeforePrint;
   const queryTheme = (params.get("theme") as Theme) || undefined;
+
+  useEffect(() => {
+    // Printing always uses the light theme. window.print blocks the main thread
+    // and some browsers do not fire matchMedia("print") changes before layout,
+    // so flush synchronously on beforeprint before the print snapshot is taken.
+    const handleBeforePrint = () => {
+      flushSync(() => {
+        setIsBeforePrint(true);
+      });
+    };
+
+    const handleAfterPrint = () => {
+      setIsBeforePrint(false);
+    };
+
+    window.addEventListener("beforeprint", handleBeforePrint);
+    window.addEventListener("afterprint", handleAfterPrint);
+
+    return () => {
+      window.removeEventListener("beforeprint", handleBeforePrint);
+      window.removeEventListener("afterprint", handleAfterPrint);
+    };
+  }, []);
 
   // Store the theme override in UiStore so it persists during navigation
   useEffect(() => {
